@@ -29,6 +29,8 @@ CI (continuous integration) means a machine checks every change you push. Yours 
 - **terraform:** is every `.tf` file formatted, and does every Terraform folder in your repo validate?
 - **python:** do the generator's tests and your session 7 pipeline tests pass?
 
+This is CI only. **CD** (continuous delivery) would go one step further and deploy every green merge: run `terraform apply`, push the image, relaunch the job. Yours can't yet, for two reasons. Your Terraform state lives in files in Cloud Shell, where GitHub can't see it, so it first has to move to a Cloud Storage bucket that both can reach. And CI needs a way into your project without a key in GitHub (the last stretch task). Until then you still deploy by hand, from a green `main`.
+
 **Give your token one more permission.** GitHub won't accept a workflow file from a token that isn't allowed to change workflows. On GitHub go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens**, open the token you made in session 3, and under **Repository permissions** set **Workflows** to **Read and write**. Save. The token itself doesn't change, so you paste the same one as before.
 
 **Add the pipeline:**
@@ -50,16 +52,24 @@ git commit --allow-empty -m "Run CI" && git push origin main
 
 Open **Actions** and watch the run. It takes about a minute. Both jobs should go green.
 
-If **python** is red, read the failing test's name. Most often it's a session 7 TODO you didn't finish, or finished but never committed. That's CI doing its job: fix it, run `python -m pytest tests -q` in `sessions/07-dataflow/starter/pipeline`, commit and push.
+If **python** is red, read the failing test's name. Most often it's a session 7 TODO you didn't finish, or finished but never committed. That's CI doing its job: fix it, then check it in Cloud Shell before you commit and push:
+
+```bash
+source ~/beam/bin/activate              # pytest is in the environment from session 7
+cd ~/cloud-computing-srh/sessions/07-dataflow/starter/pipeline
+python -m pytest tests -q
+```
 
 **Now break it on purpose,** the way changes reach `main` in a real team: on a branch, through a pull request.
 
 ```bash
 git checkout -b try-ci
 sed -i 's/^  dataset_id = var.dataset_id/dataset_id = var.dataset_id/' sessions/08-spark-on-dataproc/starter/main.tf
-git commit -am "A badly formatted change"
+git commit -m "A badly formatted change" sessions/08-spark-on-dataproc/starter/main.tf
 git push origin try-ci
 ```
+
+Naming the file commits only that file. Earlier workshops left other files changed in your copy, such as the project ID session 8 wrote into `producers.yaml`, and they don't belong in this change.
 
 On GitHub, open a pull request from `try-ci`. **Check the base:** GitHub suggests the course repo first. Change **base repository** to your own fork, base `main`. After a minute the pull request shows a red cross on **terraform**. Open it: the diff in the log shows the line Terraform wanted indented.
 
@@ -67,7 +77,8 @@ Fix it the way you would at work, and push again to the same branch:
 
 ```bash
 terraform fmt -recursive
-git commit -am "terraform fmt"
+git status --short                              # what fmt changed
+git commit -m "terraform fmt" sessions/08-spark-on-dataproc/starter/main.tf
 git push origin try-ci
 ```
 
@@ -172,7 +183,7 @@ git push origin main
 
 - **Protect `main`.** In your fork's **Settings → Branches**, add a rule for `main` that requires the **terraform** and **python** checks to pass before a pull request can merge.
 - **A second alert.** Add a condition on `dataflow.googleapis.com/job/system_lag`, so you also hear when the pipeline is running but falling behind.
-- **`terraform plan` in CI.** Plan needs to read your project, so CI needs a way into Google Cloud. Don't put a service account key in GitHub: look up **Workload Identity Federation**, which lets GitHub Actions sign in to your project without one.
+- **Towards CD: `terraform plan` in CI.** Try it on this session's folder only. Plan needs two things CI doesn't have. Your state: move it to a Cloud Storage bucket with a `backend "gcs"` block and `terraform init -migrate-state`. And a way into Google Cloud: don't put a service account key in GitHub; look up **Workload Identity Federation**, which lets GitHub Actions sign in to your project without one. Once plan works on pull requests, running apply on merges to `main` is CD.
 
 ## Teardown
 

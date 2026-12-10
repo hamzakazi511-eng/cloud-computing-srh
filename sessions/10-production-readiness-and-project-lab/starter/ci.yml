@@ -19,7 +19,7 @@ jobs:
 
       - uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: 1.9.8 # the same version as Cloud Shell
+          terraform_version: 1.9.8 # the version you installed in Cloud Shell in session 1
 
       - name: Format
         run: terraform fmt -check -recursive -diff
