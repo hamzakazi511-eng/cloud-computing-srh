@@ -47,6 +47,9 @@ def receive_event():
 
     # TODO (step 3): ocean events belong on Kafka, not here. Return a 400 with
     # a clear error if event["mode"] isn't "AIR".
+    mode = event.get("mode")
+    if mode != "AIR":
+        return jsonify(error=f"mode must be AIR, got {mode}: ocean events go through Kafka, not this webhook"), 400
 
     client = publisher()
     topic_path = client.topic_path(PROJECT_ID, TOPIC)
