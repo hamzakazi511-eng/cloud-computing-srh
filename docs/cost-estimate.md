@@ -40,3 +40,28 @@ Everything running every hour of a 30-day month (730 hours), at Frankfurt list p
 - **The most expensive part is Kafka on GKE** (cluster fee plus node, about €190), then the always-on Dataflow worker (about €90). Both run around the clock whether or not events arrive, and Coastline Fashion sends only a few thousand events a day.
 - **What I'd change first:** move ocean events from Kafka to Pub/Sub, like air events already are, and delete the GKE cluster. Replace the always-on Dataflow job with a BigQuery subscription (events land in BigQuery within seconds) plus scheduled SQL every 15 minutes for deduplication and the departures counts. That removes about €280 a month and should bring the platform to roughly €5–15 a month, inside the $25.
 - **What Coastline Fashion would lose:** Kafka's 30-day replayable log (Pub/Sub keeps 7 days, so longer replays come from the raw archive in Cloud Storage), and second-by-second windows (the views refresh every 15 minutes, still well inside the 30-minute freshness target).
+
+## Cost at 25 shippers (v2)
+
+The design in [architecture/v2.md](architecture/v2.md): no GKE, no always-on Dataflow, no Dataproc. Assumptions: about 8,000 events a day across 25 shippers (4× today's ~2,000), about 1 KB per event, so roughly 3 GB a year; rough list prices, and Google's monthly free tiers (1 TB of BigQuery queries, 10 GB of Pub/Sub, 2 million Cloud Run requests) count for the whole billing account.
+
+| Part | Shared or per shipper | Per month, all 25 | Per shipper |
+|---|---|---|---|
+| Webhook (App Engine, one instance kept warm for 99.5%) | Shared | ~$10 | $0.40 |
+| Pub/Sub topic + BigQuery subscription | Shared | ~$1 | $0.04 |
+| Scheduled queries (silver every 15 min, summaries hourly, benchmark daily) | Shared | ~$1 (mostly inside the free tier) | $0.04 |
+| Dual-region raw archive with turbo replication, lifecycle to Archive | Shared bucket | ~$1 | $0.04 |
+| Monitoring, logging, alerts | Shared | ~$3 | $0.12 |
+| Staging project (same serverless design, synthetic data) | Shared | ~$5 | $0.20 |
+| Terraform state bucket, CI (GitHub Actions) | Shared | ~$0 | $0 |
+| Shipper API: API Gateway + Cloud Run (later) | Shared | ~$5 | $0.20 |
+| BigQuery storage, 3 years, partitioned (long-term price after 90 days) | Per shipper | ~$1.25 | $0.05 |
+| Cloud Storage subscription + archive files | Per shipper | ~$1.25 | $0.05 |
+| Dashboard refreshes (hourly summary, capped at 1 GB per refresh) | Per shipper | ~$12.50 | ~$0.50 (cap $4.50) |
+| API queries on serving tables (capped) | Per shipper | ~$12.50 | ~$0.50 |
+| **Total** | | **~$53** | **~$2.10** |
+
+- **Against the budget:** the average per shipper may be half of Coastline's $25, so **$12.50**. v2 costs about **$2.10** per shipper, about **$53** for all 25 against **$312**. Even the worst case, every shipper's dashboards at the 1 GB cap on every refresh, comes to about $6 per shipper.
+- **The 26th shipper** adds only its per-shipper parts: about **$1.10 a month** (up to about $5 at the dashboard cap), plus about an hour of engineering to add it to the Terraform list and review the pull request.
+- **Compared with today:** the platform as built costs about $310 a month for one shipper; v2 costs about $53 for 25. The saving is almost entirely GKE (cluster fee and node) and the always-on Dataflow worker.
+- **Risk:** the numbers lean on the free tiers. Without them, queries would add roughly $6 per TB scanned; at our volume that is still a few dollars a month.
