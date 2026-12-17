@@ -41,7 +41,8 @@ Results and notes: [metrics](docs/metrics.md) · [cost estimate](docs/cost-estim
 ## Deploy from scratch
 Region `europe-west3`. In each Terraform folder: `cp terraform.tfvars.example terraform.tfvars`, set `project_id`, then `terraform init && terraform apply`.
 
-1. **Storage:** `sessions/02-storing-data-in-the-cloud/starter`: Terraform (the `freight` dataset and raw bucket).
+1. **Project and raw bucket:** `sessions/01-cloud-architecture-and-gcp-fundamentals/starter`: Terraform (the `<project-id>-raw` bucket).
+1. **Dataset:** `sessions/02-storing-data-in-the-cloud/starter`: Terraform (the `freight` dataset), then `./load.sh` for the bookings and schedules.
 2. **Cluster:** `sessions/04-docker-and-kubernetes-on-gke/starter`: Terraform (GKE cluster, Artifact Registry), then build and push the generator image from `event-generator/`.
 3. **Kafka:** `sessions/05-kafka-on-gke/starter`: `./install-strimzi.sh`, then `kubectl apply` the Kafka cluster, topic and client manifests in `kafka/`.
 4. **Air events:** `sessions/06-pub-sub-and-app-engine/starter`: once per project `gcloud app create --region=europe-west3`, then Terraform, then `gcloud app deploy` in `app/`.
