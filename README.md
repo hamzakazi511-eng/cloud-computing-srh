@@ -35,3 +35,7 @@ Sessions run 16:30–19:00 in seminar room 1.4.
 - `project/` — brief, report template, marking criteria
 - `architecture/` — reference architecture
 - `event-generator/` — the shipment event generator used from session 2
+
+## How we hear that the platform has stopped being fresh
+
+A Cloud Monitoring alert (`sessions/10-production-readiness-and-project-lab/starter`, Terraform) watches `oldest_unacked_message_age` on the `air-events-dataflow` subscription. If the oldest unread air event is older than **20 minutes**, below Coastline Fashion's 30-minute freshness target, it opens an incident and emails the team, with a note on what to check first. The "Freight platform" dashboard shows the backlog, its age against the threshold, and the Dataflow job's system lag. A Billing budget of $25 a month emails at 50%, 90% and when the forecast goes over.
