@@ -4,7 +4,7 @@ Hamza Kazi · Cloud Computing and Data Architectures, SRH Hamburg, Winter 2026 �
 
 ## 1. Architecture and why
 
-My launch customer is **SHP06 Coastline Fashion**, a cost-focused fashion brand that ships most stock by sea and flies only fast-selling pieces. Its targets: the ops view at most **30 minutes** behind reality, **60%** on time on every ocean lane and **90%** on every air lane, and a budget of **$25 a month**.
+My launch customer is **SHP06 Coastline Fashion**, a cost-focused fashion brand that ships most stock by sea and flies only fast-selling pieces. Its targets: the ops view at most **30 minutes** behind reality, **60%** on time on every ocean lane and **90%** on every air lane, and a budget of **$60 a month** (raised from $25 in December).
 
 What I built, end to end ([diagram in the README](../README.md#architecture-what-i-built)):
 
@@ -21,7 +21,7 @@ Why this shape: Coastline Fashion has two very different consumers. The ops team
 
 **Processing: lean Lambda over Kappa** ([ADR 001](adr/001-processing-pattern.md), [comparison](lambda-vs-kappa.md)). I built the reliability table both ways with the same `reliability.sql`. The batch path took about 8 minutes (4 to create the cluster, 3.6 for the job) and a few cents, with nothing running in between. The Kappa replay took about 6 minutes plus a 13-minute drain, but only works if Kafka and its log stay up all month. For a table the executives read once a day, I chose batch; the trade-off is two code paths, which I limit by sharing one SQL file and one schema normalisation.
 
-**Warehouse: BigQuery over a Databricks lakehouse** ([ADR 003](adr/003-warehouse-bigquery-or-databricks.md)). Databricks gave me the best version of the table (bronze → silver → gold), Delta time travel (a `RESTORE` brought back all 14,725 silver rows after a deliberate overwrite) and an MLflow model. I still chose BigQuery: the data is a few thousand events a day, the queries are simple SQL, and a second platform with a second copy of the data does not fit $25 a month. I kept the lesson instead: a silver layer that normalises schemas and deduplicates, built in BigQuery.
+**Warehouse: BigQuery over a Databricks lakehouse** ([ADR 003](adr/003-warehouse-bigquery-or-databricks.md)). Databricks gave me the best version of the table (bronze → silver → gold), Delta time travel (a `RESTORE` brought back all 14,725 silver rows after a deliberate overwrite) and an MLflow model. I still chose BigQuery: the data is a few thousand events a day, the queries are simple SQL, and a second platform with a second copy of the data does not fit the budget ($25 a month then, $60 now). I kept the lesson instead: a silver layer that normalises schemas and deduplicates, built in BigQuery.
 
 ## 3. What I tried, what failed, what I changed
 
@@ -42,7 +42,7 @@ Details in [metrics.md](metrics.md) and [cost-estimate.md](cost-estimate.md).
 | Hear before freshness breaks | alert at **20 min** | Cloud Monitoring on the oldest unacked air event; fired as expected in a 3-minute drill | ✅ |
 | 60% on time, every ocean lane | CNSHA → ITGOA **63.6%**; GBFXT → CNSHA **55.9%**; SGSIN → BEANR **53.8%**; DEHAM → USNYC **33.3%** | SHP06 shipments in `live_events` that never reported a delay (December) | ❌ 3 of 4 lanes |
 | 90% on time, every air lane | SIN → LHR, ICN → FRA, PVG → FRA **100%** | same query, 1–2 shipments per lane | ✅ but tiny sample |
-| Budget $25 a month | **€38.05** spent so far; **~$310 a month** if run 24/7 | Billing report, credits excluded; [cost estimate](cost-estimate.md) | ❌ about 12× over |
+| Budget $60 a month (was $25) | **€38.05** spent so far; **~$310 a month** if run 24/7 | Billing report, credits excluded; [cost estimate](cost-estimate.md) | ❌ about 5× over (12× the old $25) |
 
 **Reliability.** The ocean lanes miss their target, and the platform cannot fix that itself: it can show who causes it. Across all shippers, ATL was on time on only 11–14% of arrivals per day and HRZ on 88–100%, and a model that knows the carrier predicted delays with 0.738 accuracy against 0.547 for the lane alone. My recommendation to Coastline Fashion is to move volume on its failing lanes away from ATL and ORS, and I would add the per-lane alert from my target design so the ops team hears when a lane drops below 60%.
 

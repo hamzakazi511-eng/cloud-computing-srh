@@ -1,7 +1,7 @@
 # ADR 002: Pub/Sub for air events, and moving ocean events off Kafka
 
 ## Status
-Accepted for air events. Proposed for ocean events.
+Accepted for air and ocean events (redesign v2).
 
 Date: 2026-12-17
 
